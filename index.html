@@ -1,20 +1,20 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>League history</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;800&display=swap" rel="stylesheet">
-<style>:root{color-scheme:dark;--bg:#06110a;--panel:#10261a;--line:#4d7358;--brown:#8a5530;--tan:#ffd9a0;--green:#a5f5ab}
-body{margin:0;background:var(--bg);color:#fff;font:17px/1.6 Barlow,system-ui,sans-serif}
-h1,h2,h3{font-family:'Barlow Condensed',Impact,sans-serif;margin:0 0 10px;line-height:1.2}h1{font-size:2.6rem}h2,h3,th{color:var(--tan)}
-header{padding-top:24px;padding-bottom:16px;background:#0c1f13;border-bottom:6px solid var(--brown)}
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Cinzel:wght@600;800&display=swap" rel="stylesheet">
+<style>:root{color-scheme:dark;--bg:#0c0b09;--panel:#1b1813;--line:#6b5a32;--brown:#b08d3c;--tan:#f2cf73;--green:#ffe6a3}
+body{margin:0;background:var(--bg);color:#fff;font:17px/1.6 'Source Sans 3',system-ui,sans-serif}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;margin:0 0 10px;line-height:1.2}h1{font-size:2.6rem}h2,h3,th{color:var(--tan)}
+header{padding-top:24px;padding-bottom:16px;background:#14110c;border-bottom:3px double var(--tan);text-align:center}
 header,main,nav{padding-left:max(16px,calc(50% - 520px));padding-right:max(16px,calc(50% - 520px))}
 nav{display:flex;gap:4px;overflow-x:auto;background:var(--panel);position:sticky;top:0}
-nav a,button{color:#fff;font:600 1rem Barlow,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}nav a{padding:12px}
+nav a,button{color:#fff;font:600 1rem 'Source Sans 3',sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}nav a{padding:12px}
 button{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:6px 14px}
 nav a[aria-current],button[aria-pressed=true]{background:var(--tan);color:#201004}
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}main{padding-top:20px;padding-bottom:40px}
 .grid,.banner{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:22px}
 .card{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--brown);border-radius:6px;padding:12px;color:#fff;text-decoration:none}
-.big{font:800 2rem 'Barlow Condensed',sans-serif;color:var(--green)}.banners .card{text-align:center;border-left-width:1px;border-top:6px solid var(--tan);border-radius:4px 4px 40px 40px;background:linear-gradient(#5a3a20,#10261a)}
+.big{font:800 1.8rem Cinzel,Georgia,serif;color:var(--green)}.banners .card{text-align:center;border-left-width:1px;border-top:6px solid var(--tan);border-radius:4px 4px 40px 40px;background:linear-gradient(#4a3a14,#1b1813)}
 .card h3{margin-bottom:4px}.row{display:flex;justify-content:space-between;gap:10px}
-.scroll{overflow-x:auto;margin-bottom:22px}table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}tr:nth-child(even){background:#0c1d13}
+.scroll{overflow-x:auto;margin-bottom:22px}table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}tr:nth-child(even){background:#15130f}
 img{width:34px;height:26px;object-fit:contain;vertical-align:middle;margin-right:6px}input{font:inherit}
 </style></head><body>
 <header><h1 id="title">League history</h1><div id="sub"></div></header>
@@ -22,7 +22,7 @@ img{width:34px;height:26px;object-fit:contain;vertical-align:middle;margin-right
 <script>
 const TEAMS={1:'atl',2:'buf',3:'chi',4:'cin',5:'cle',6:'dal',7:'den',8:'det',9:'gb',10:'ten',11:'ind',12:'kc',13:'lv',14:'lar',15:'mia',16:'min',17:'ne',18:'no',19:'nyg',20:'nyj',21:'phi',22:'ari',23:'pit',24:'lac',25:'sf',26:'sea',27:'tb',28:'wsh',29:'car',30:'jax',33:'bal',34:'hou'};
 const POS={1:'QB',2:'RB',3:'WR',4:'TE',5:'K',16:'D/ST'};
-const TABS={home:'Dashboard',standings:'All-time',seasons:'Seasons',rivals:'Rivalries',trophy:'Trophy room',managers:'Managers',playoffs:'Playoffs',records:'Records',players:'Players',drafts:'Drafts'};
+const TABS={home:'Dashboard',standings:'All-time',seasons:'Seasons',rivals:'Rivalries',trophy:'Trophy room',managers:'Managers',compare:'Compare',playoffs:'Playoffs',records:'Records',players:'Players',drafts:'Drafts'};
 let D,G=[],M={},year,who,active,LIVE,ODDS,PICKS;const S={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -103,6 +103,12 @@ function allplay(year){
 const allRows=list=>list.sort((a,b)=>b.w/b.n-a.w/a.n).map(r=>[name(r.o),r.w+'-'+(r.n-r.w),n(100*r.w/(r.n||1))+'%',n(r.pf/r.g),(r.act>r.exp?'+':'')+n(r.act-r.exp)]);
 const ALL=['Manager','All-play record','All-play %','Avg score','Luck (wins)'];
 const V={
+compare(){
+  const opts=[...active].map(k=>[k,M[k].name]);if(!S.c1)S.c1=opts[0]?.[0];
+  const a=pills('c1',opts),b=pills('c2',opts.filter(o=>o[0]!==S.c1)),x=M[S.c1],y=M[S.c2];
+  if(!y)return a;
+  const meet=sides().filter(g=>g.o===S.c1&&g.v===S.c2),row=(l,f)=>[l,f(x,S.c1),f(y,S.c2)];
+  return '<h2>First manager</h2>'+a+'<h2>Second manager</h2>'+b+table(['',esc(x.name),esc(y.name)],[row('Titles',m=>m.titles.length),row('Win %',m=>n(pct(m)*100)),row('Points scored',m=>n(m.pf)),row('Playoff wins',m=>m.po),row('Longest win streak',(m,o)=>streak(o,true)),['Head-to-head wins',meet.filter(g=>g.p>g.vp).length,meet.filter(g=>g.p<g.vp).length]])},
 trophy(){
   const done=D.seasons.map(s=>{const t=Object.values(s.teams).filter(t=>t.final>0);return {y:s.year,c:t.find(t=>t.final===1),l:[...t].sort((a,b)=>b.final-a.final)[0]}}).filter(x=>x.c).reverse();
   const p=pills('tr',[['champ','Champion banners'],['shame','Last place'],['weekly','Weekly high scores']]);
@@ -172,11 +178,22 @@ players(){
   return p+ranks(['Player','Points','Starts','Per start'],best(Object.values(sum),20,x=>x.pts).map(x=>[player(x.s[3],x.s[4],x.s[5],x.s[6]),n(x.pts),x.g,n(x.pts/x.g)]))},
 drafts(){
   const y=pills('year',D.seasons.map(s=>[s.year,s.year]).reverse()),s=D.seasons.find(s=>s.year==S.year);
-  const v=pills('dv',[['board','Draft board'],['best','Best 20 picks'],['worst','Worst 20 picks']]);
+  const v=pills('dv',[['board','Draft board'],['best','Best 20 picks'],['worst','Worst 20 picks'],['grade','Draft grades']]);
+  if(S.dv==='grade')return y+v+grades(s);
   if(S.dv!=='board')return y+v+value(s,S.dv==='best');
   const list=s.draft.filter(p=>active.has(s.teams[p[2]]?.owner)),r=pills('rd',[...new Set(list.map(p=>p[1]))].map(k=>[k,'Round '+k]));
   return y+v+r+table(['Pick','Player','Manager'],list.filter(p=>p[1]==S.rd).map(p=>[p[0],player(p[3],p[4],p[5],p[6]),esc(s.teams[p[2]].manager)]))}
 };
+function grades(s){
+  const info=PICKS?.[s.year];
+  if(!info)return '<p>No grades for this season. Add picks.json from draft-stats.js.</p>';
+  const all=s.draft.filter(p=>info.points[p[3]]!==undefined),sum={};
+  all.forEach(p=>{const group=all.filter(x=>x[5]===p[5]),drafted=group.filter(x=>x[0]<p[0]).length+1,finish=group.filter(x=>info.points[x[3]]>info.points[p[3]]).length+1;
+    const t=sum[p[2]]??={g:0,n:0,pts:0};t.g+=drafted-finish;t.n++;t.pts+=info.points[p[3]]});
+  const order=Object.entries(sum).sort((a,b)=>b[1].g/b[1].n-a[1].g/a[1].n);
+  return '<p><small>Graded against the rest of the league, by how far picks finished above or below where they were drafted.</small></p>'+
+    ranks(['Manager','Grade','Avg spots gained','Drafted players’ points'],order.map(([id,t],i)=>({id,t,g:['A','B','C','D','F'][Math.floor(5*i/order.length)]})).filter(x=>active.has(s.teams[x.id]?.owner)).map(x=>[esc(s.teams[x.id].manager),x.g,n(x.t.g/x.t.n),n(x.t.pts)]));
+}
 function value(s,good){
   const info=PICKS?.[s.year];
   if(!info)return '<p>No pick results for this season. Run draft-stats.js and put picks.json next to this page.</p>';
