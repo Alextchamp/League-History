@@ -22,7 +22,7 @@ jobs:
         env:
           ESPN_S2: ${{ secrets.ESPN_S2 }}
           SWID: ${{ secrets.SWID }}
-      - run: node picks.js
+      - run: node picks(1).js
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 13 * * 2'
         continue-on-error: true
         env:
