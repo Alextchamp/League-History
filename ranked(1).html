@@ -1,0 +1,176 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>League history</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<style>:root{color-scheme:dark;--bg:#06110a;--panel:#10261a;--line:#4d7358;--brown:#8a5530;--tan:#ffd9a0;--green:#a5f5ab}
+body{margin:0;background:var(--bg);color:#fff;font:17px/1.6 Barlow,system-ui,sans-serif}
+h1,h2,h3{font-family:'Barlow Condensed',Impact,sans-serif;margin:0 0 10px;line-height:1.2}h1{font-size:2.6rem}h2,h3,th{color:var(--tan)}
+header{padding-top:24px;padding-bottom:16px;background:#0c1f13;border-bottom:6px solid var(--brown)}
+header,main,nav{padding-left:max(16px,calc(50% - 520px));padding-right:max(16px,calc(50% - 520px))}
+nav{display:flex;gap:4px;overflow-x:auto;background:var(--panel);position:sticky;top:0}
+nav a,button{color:#fff;font:600 1rem Barlow,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}nav a{padding:12px}
+button{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:6px 14px}
+nav a[aria-current],button[aria-pressed=true]{background:var(--tan);color:#201004}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}main{padding-top:20px;padding-bottom:40px}
+.grid,.banner{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--brown);border-radius:6px;padding:12px;color:#fff;text-decoration:none}
+.big{font:800 2rem 'Barlow Condensed',sans-serif;color:var(--green)}.row{display:flex;justify-content:space-between;gap:10px}
+.scroll{overflow-x:auto;margin-bottom:22px}table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}tr:nth-child(even){background:#0c1d13}
+img{width:34px;height:26px;object-fit:contain;vertical-align:middle;margin-right:6px}input{font:inherit}
+</style></head><body>
+<header><h1 id="title">League history</h1><div id="sub"></div></header>
+<nav id="nav"></nav><main id="main">Loading league data…</main>
+<script>
+const TEAMS={1:'atl',2:'buf',3:'chi',4:'cin',5:'cle',6:'dal',7:'den',8:'det',9:'gb',10:'ten',11:'ind',12:'kc',13:'lv',14:'lar',15:'mia',16:'min',17:'ne',18:'no',19:'nyg',20:'nyj',21:'phi',22:'ari',23:'pit',24:'lac',25:'sf',26:'sea',27:'tb',28:'wsh',29:'car',30:'jax',33:'bal',34:'hou'};
+const POS={1:'QB',2:'RB',3:'WR',4:'TE',5:'K',16:'D/ST'};
+const TABS={home:'Dashboard',standings:'All-time',seasons:'Seasons',rivals:'Head-to-head',playoffs:'Playoffs',records:'Records',players:'Players',drafts:'Drafts'};
+let D,G=[],M={},year,who,active,LIVE,ODDS,PICKS;const S={};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n=x=>x.toFixed(1);
+const img=src=>`<img src="${src}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
+const logo=t=>TEAMS[t]?img(`https://a.espncdn.com/i/teamlogos/nfl/500/${TEAMS[t]}.png`):'';
+const player=(id,name,p,t)=>(id>0?img(`https://a.espncdn.com/i/headshots/nfl/players/full/${id}.png`):'')+logo(t)+esc(name)+' <small>'+(POS[p]||'')+'</small>';
+const ranks=(h,r)=>table(['Rank',...h],r.map((a,i)=>[(i+1)+'.',...a]));
+const table=(h,r)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const card=(label,big,note,to)=>`<a class="card" href="#${to}"><h3>${label}</h3><div class="big">${big}</div><div>${note}</div></a>`;
+const pills=(k,opts)=>{if(!opts.some(o=>String(o[0])===String(S[k])))S[k]=opts[0]?.[0];return `<div class="pills">${opts.map(([v,l])=>`<button data-k="${k}" data-v="${esc(v)}" aria-pressed="${String(v)===String(S[k])}">${esc(l)}</button>`).join('')}</div>`};
+const clean=m=>m.replace(/\./g,'').replace(/\s+/g,' ').trim().replace(/(^| )\S/g,c=>c.toUpperCase());
+const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.2832*Math.random());
+function sim(w){
+  const ids=Object.keys(LIVE.teams),reg=LIVE.games.filter(g=>g[0]<=LIVE.weeks),past=reg.filter(g=>g[0]<=w),left=reg.filter(g=>g[0]>w);
+  const t={};ids.forEach(i=>t[i]={w:0,pf:0,n:0});const all=[];
+  past.forEach(([,h,hp,a,ap])=>[[h,hp,ap],[a,ap,hp]].forEach(([i,f,o])=>{t[i].w+=f>o?1:f===o?.5:0;t[i].pf+=f;t[i].n++;all.push(f)}));
+  const avg=all.reduce((x,y)=>x+y,0)/(all.length||1)||100,sd=Math.sqrt(all.reduce((x,y)=>x+(y-avg)**2,0)/(all.length||1))||20;
+  const mu=i=>(t[i].pf+3*avg)/(t[i].n+3),res={},N=3000;
+  ids.forEach(i=>res[i]={in:0,win:0,winIn:0,lose:0,loseIn:0});
+  for(let k=0;k<N;k++){
+    const x={};ids.forEach(i=>x[i]={w:t[i].w,pf:t[i].pf});const next={};
+    left.forEach(([wk,h,,a])=>{const hp=mu(h)+sd*gauss(),ap=mu(a)+sd*gauss();x[h].pf+=hp;x[a].pf+=ap;x[hp>ap?h:a].w++;if(wk===w+1){next[h]=hp>ap;next[a]=ap>hp}});
+    const made=new Set([...ids].sort((p,q)=>x[q].w-x[p].w||x[q].pf-x[p].pf).slice(0,LIVE.spots));
+    ids.forEach(i=>{const r=res[i],m=made.has(i)?1:0;r.in+=m;if(i in next){const key=next[i]?'win':'lose';r[key]++;r[key+'In']+=m}});
+  }
+  const games=i=>left.filter(g=>String(g[1])===i||String(g[3])===i).length;
+  ids.forEach(i=>{const r=res[i];r.odds=Math.round(100*r.in/N);r.w=t[i].w;r.l=t[i].n-t[i].w;
+    r.clinched=ids.filter(j=>j!==i&&t[j].w+games(j)>=t[i].w).length<LIVE.spots;
+    r.out=ids.filter(j=>t[j].w>t[i].w+games(i)).length>=LIVE.spots;});
+  return res;
+}
+const played=()=>{let w=0;while(w<LIVE.weeks&&LIVE.games.some(g=>g[0]===w+1)&&LIVE.games.filter(g=>g[0]===w+1).every(g=>g[5]))w++;return w};
+const banner=()=>{
+  if(!LIVE)return '<p>The scoreboard appears after the first scheduled GitHub update.</p>';
+  const t=i=>`<span>${esc(LIVE.teams[i].name)}</span>`;
+  return `<h2>Week ${LIVE.week} scoreboard</h2><div class="banner">${LIVE.games.filter(g=>g[0]===LIVE.week).map(([,h,hp,a,ap,done])=>`<div class="card"><div class="row">${t(h)}<b>${n(hp)}</b></div><div class="row">${t(a)}<b>${n(ap)}</b></div><small>${done?'Final':'Not final'}</small></div>`).join('')||'<p>No matchups this week.</p>'}</div><p><small>Scores as of ${new Date(LIVE.updated).toLocaleString()}</small></p>`};
+const name=o=>active.has(o)?esc(M[o].name):'Former manager';
+
+function start(data){
+  D=data;G=[];M={};
+  const ids={};
+  D.seasons.forEach(s=>Object.values(s.teams).forEach(t=>{
+    const clean=t.manager.replace(/\./g,'').replace(/\s+/g,' ').trim();
+    const key=clean&&clean!=='Unknown'?clean.toLowerCase():t.owner;
+    ids[t.owner]=key;t.owner=key;t.manager=clean.replace(/(^| )\S/g,c=>c.toUpperCase());
+  }));
+  D.starts.forEach(x=>x[2]=ids[x[2]]??x[2]);
+  active=new Set(Object.values(D.seasons.at(-1).teams).map(t=>t.owner));
+  D.seasons.forEach(s=>{
+    Object.values(s.teams).forEach(t=>{M[t.owner]??={name:t.manager,w:0,l:0,t:0,pf:0,pa:0,titles:[],po:0};M[t.owner].name=t.manager;if(t.final===1)M[t.owner].titles.push(s.year)});
+    s.games.forEach(([wk,h,hp,a,ap,po])=>{
+      const x=s.teams[h].owner,y=s.teams[a].owner;
+      G.push({year:s.year,wk,a:x,b:y,ap:hp,bp:ap,po,an:s.teams[h].name,bn:s.teams[a].name});
+      [[x,hp,ap],[y,ap,hp]].forEach(([o,f,ag])=>{const m=M[o];
+        if(po){if(po==='WINNERS_BRACKET'&&f>ag)m.po++;return}
+        m.pf+=f;m.pa+=ag;f>ag?m.w++:f<ag?m.l++:m.t++});
+    });
+  });
+  year=D.seasons.at(-1).year;who=[...active][0];
+  $('title').textContent=D.league;$('sub').textContent=`${D.seasons[0].year} to ${year}`;document.title=D.league+' history';
+  draw();
+}
+const pct=m=>(m.w+m.t/2)/((m.w+m.l+m.t)||1);
+const ranked=()=>Object.keys(M).filter(o=>active.has(o)).map(o=>M[o]).sort((a,b)=>pct(b)-pct(a));
+const sides=()=>G.flatMap(g=>[{o:g.a,p:g.ap,v:g.b,vp:g.bp,g},{o:g.b,p:g.bp,v:g.a,vp:g.ap,g}]).filter(x=>active.has(x.o));
+const when=g=>`${g.year}, week ${g.wk}`;
+const best=(list,k,f)=>[...list].sort((a,b)=>f(b)-f(a)).slice(0,k);
+
+const V={
+home(){
+  const r=ranked(),champ=[...D.seasons].reverse().map(s=>[s.year,Object.values(s.teams).find(t=>t.final===1&&active.has(t.owner))]).find(c=>c[1]);
+  const king=best(r,1,m=>m.titles.length)[0],pts=best(r,1,m=>m.pf)[0],hi=best(sides(),1,s=>s.p)[0],bp=best(D.starts.filter(x=>active.has(x[2])),1,s=>s[7])[0];
+  return banner()+`<div class="grid">${champ?card('Latest champion',esc(champ[1].manager),esc(champ[1].name)+', '+champ[0],'seasons'):''}
+  ${card('Most titles',esc(king.name),king.titles.join(', ')||'None recorded','standings')}
+  ${card('Best win rate',esc(r[0].name),n(pct(r[0])*100)+'% in the regular season','standings')}
+  ${card('Most points scored',esc(pts.name),n(pts.pf)+' regular-season points','standings')}
+  ${hi?card('Highest team score',n(hi.p),name(hi.o)+', '+when(hi.g),'records'):''}
+  ${bp?card('Best player game',n(bp[7]),player(bp[3],bp[4],bp[5],bp[6])+', '+bp[0],'players'):''}</div>`;
+},
+standings(){
+  const t=pills('st',[['rec','Records'],['pts','Scoring'],['post','Playoffs and titles']]),r=ranked();
+  const c={rec:[['Manager','W','L','T','Win %'],m=>[m.w,m.l,m.t,n(pct(m)*100)]],pts:[['Manager','Points for','Points against','Average'],m=>[n(m.pf),n(m.pa),n(m.pf/((m.w+m.l+m.t)||1))]],post:[['Manager','Playoff wins','Titles'],m=>[m.po,m.titles.join(', ')||'0']]}[S.st];
+  return t+ranks(c[0],r.map(m=>[esc(m.name),...c[1](m)]))},
+seasons(){
+  const y=pills('year',D.seasons.map(s=>[s.year,s.year]).reverse()),s=D.seasons.find(s=>s.year==S.year),v=pills('sv',[['rank','Final ranking'],['games','Matchups']]);
+  if(S.sv==='rank')return y+v+table(['Finish','Team','Manager'],Object.values(s.teams).filter(t=>active.has(t.owner)).sort((a,b)=>(a.final||99)-(b.final||99)).map(t=>[t.final?t.final+'.':'In progress',esc(t.name),esc(t.manager)]));
+  const list=G.filter(g=>g.year==S.year&&(active.has(g.a)||active.has(g.b))),w=pills('wk',[...new Set(list.map(g=>g.wk))].map(k=>[k,'Week '+k]));
+  return y+v+w+table(['Team','Score','Score','Team'],list.filter(g=>g.wk==S.wk).map(g=>[active.has(g.a)?esc(g.an):'Former team',n(g.ap),n(g.bp),active.has(g.b)?esc(g.bn):'Former team']))},
+rivals(){
+  const p=pills('who',[...active].map(k=>[k,M[k].name]));who=S.who;
+  return p+table(['Opponent','Wins','Losses','Avg scored','Avg allowed'],[...active].filter(o=>o!==who).map(o=>{const g=sides().filter(x=>x.o===who&&x.v===o);
+    return g.length&&[name(o),g.filter(x=>x.p>x.vp).length,g.filter(x=>x.p<x.vp).length,n(g.reduce((t,x)=>t+x.p,0)/g.length),n(g.reduce((t,x)=>t+x.vp,0)/g.length)]}).filter(Boolean))},
+playoffs(){
+  if(!LIVE)return '<p>Playoff odds appear after the first scheduled GitHub update.</p>';
+  const v=pills('po',[['now','Current odds'],['hist','Week by week'],['goal','Objectives']]),w=played();
+  ODDS??=Array.from({length:w},(_,i)=>sim(i+1));
+  if(!w)return v+'<p>Odds start after week 1.</p>';
+  const cur=ODDS[w-1],ids=Object.keys(LIVE.teams).sort((a,b)=>cur[b].odds-cur[a].odds),who2=i=>esc(clean(LIVE.teams[i].manager));
+  const note='<p><small>Estimates from simulating the regular season. ESPN tiebreakers and divisions may differ.</small></p>';
+  if(S.po==='now')return v+ranks(['Manager','Wins','Losses','Playoff odds'],ids.map(i=>[who2(i),cur[i].w,cur[i].l,cur[i].clinched?'Clinched':cur[i].out?'Eliminated':cur[i].odds+'%']))+note;
+  if(S.po==='hist')return v+ranks(['Manager',...ODDS.map((_,k)=>'Wk '+(k+1))],ids.map(i=>[who2(i),...ODDS.map(o=>o[i].odds+'%')]))+note;
+  if(w<LIVE.weeks-3)return v+`<p>Objectives appear after week ${LIVE.weeks-3}.</p>`;
+  return v+'<ol>'+ids.map(i=>{const r=cur[i],pc=k=>r[k]?Math.round(100*r[k+'In']/r[k])+'%':'not available';
+    return `<li><b>${who2(i)}:</b> ${r.clinched?'has clinched a playoff spot.':r.out?'is eliminated.':w>=LIVE.weeks?(r.odds>50?'finished in a playoff spot.':'missed the playoffs.'):`win next game for ${pc('win')} odds; a loss leaves ${pc('lose')}.`}</li>`}).join('')+'</ol>'+note},
+records(){
+  const all=sides(),won=all.filter(s=>s.p>s.vp),lost=all.filter(s=>s.p<s.vp);
+  const c={hi:['Highest scores',all,s=>s.p],lo:['Lowest scores',all,s=>-s.p],blow:['Blowouts',won,s=>s.p-s.vp],close:['Closest wins',won,s=>s.vp-s.p],luck:['Bad luck losses',lost,s=>s.p]};
+  const p=pills('rc',Object.entries(c).map(([k,v])=>[k,v[0]])),[,list,f]=c[S.rc];
+  return p+ranks(['Manager','Opponent','Score','When'],best(list,10,f).map(s=>[name(s.o),name(s.v),n(s.p)+' to '+n(s.vp),when(s.g)]))},
+players(){
+  const p=pills('pos',[['all','All positions'],...Object.entries(POS)])+pills('pv',[['game','Best games'],['career','Career points']]);
+  const list=D.starts.filter(s=>active.has(s[2])&&(S.pos==='all'||s[5]==S.pos)),sum={};
+  if(S.pv==='game')return p+ranks(['Player','Points','Manager','When'],best(list,20,s=>s[7]).map(s=>[player(s[3],s[4],s[5],s[6]),n(s[7]),name(s[2]),`${s[0]}, week ${s[1]}`]));
+  list.forEach(s=>{const x=sum[s[3]]??={s,pts:0,g:0};x.pts+=s[7];x.g++});
+  return p+ranks(['Player','Points','Starts','Per start'],best(Object.values(sum),20,x=>x.pts).map(x=>[player(x.s[3],x.s[4],x.s[5],x.s[6]),n(x.pts),x.g,n(x.pts/x.g)]))},
+drafts(){
+  const y=pills('year',D.seasons.map(s=>[s.year,s.year]).reverse()),s=D.seasons.find(s=>s.year==S.year);
+  const v=pills('dv',[['board','Draft board'],['best','Best 20 picks'],['worst','Worst 20 picks']]);
+  if(S.dv!=='board')return y+v+value(s,S.dv==='best');
+  const list=s.draft.filter(p=>active.has(s.teams[p[2]]?.owner)),r=pills('rd',[...new Set(list.map(p=>p[1]))].map(k=>[k,'Round '+k]));
+  return y+v+r+table(['Pick','Player','Manager'],list.filter(p=>p[1]==S.rd).map(p=>[p[0],player(p[3],p[4],p[5],p[6]),esc(s.teams[p[2]].manager)]))}
+};
+function value(s,good){
+  const info=PICKS?.[s.year];
+  if(!info)return '<p>No pick results for this season. Run draft-stats.js and put picks.json next to this page.</p>';
+  const all=s.draft.filter(p=>info.points[p[3]]!==undefined),rows=[];
+  [...new Set(all.map(p=>p[5]))].forEach(q=>{
+    const group=all.filter(p=>p[5]===q).sort((a,b)=>a[0]-b[0]),pts=group.map(p=>info.points[p[3]]).sort((a,b)=>b-a);
+    group.forEach((p,i)=>{const drafted=i+1,scored=pts.indexOf(info.points[p[3]])+1;rows.push({p,drafted,scored,gain:drafted-scored})});
+  });
+  const list=rows.filter(x=>(good?x.gain>0:x.gain<0)&&active.has(s.teams[x.p[2]]?.owner)).sort((a,b)=>good?b.gain-a.gain||info.points[b.p[3]]-info.points[a.p[3]]:a.gain-b.gain||a.p[0]-b.p[0]).slice(0,20);
+  const starts=D.starts.filter(x=>x[0]===s.year);
+  const moves=id=>!info.moves?'Not available':info.moves.filter(m=>m[2]===id).sort((a,b)=>a[0]-b[0]).map(([w,type,,team])=>{const t=s.teams[team];return `Wk ${w}: ${type==='ADD'?'➕ added':'➖ dropped'} by ${t&&active.has(t.owner)?esc(t.manager):'former manager'}`}).join('<br>')||'None';
+  return '<p><small>Compares the order drafted at each position with the finish in season points among drafted players.</small></p>'+
+    ranks(['Player','Manager','Pick','Drafted as','Finished as','Points','Weeks started','Waiver moves'],list.map(({p,drafted,scored})=>[player(p[3],p[4],p[5],p[6]),esc(s.teams[p[2]].manager),p[0],(POS[p[5]]||'')+drafted,(POS[p[5]]||'')+scored,n(info.points[p[3]]),s.year>=2018?new Set(starts.filter(x=>x[3]===p[3]).map(x=>x[1])).size:'Not available',moves(p[3])]));
+}
+function draw(){
+  if(!D)return;
+  const tab=V[location.hash.slice(1)]?location.hash.slice(1):'home';
+  $('nav').innerHTML=Object.entries(TABS).map(([k,l])=>`<a href="#${k}"${k===tab?' aria-current="page"':''}>${l}</a>`).join('');
+  $('main').innerHTML=V[tab]();
+}
+addEventListener('hashchange',draw);
+$('main').addEventListener('change',e=>{if(e.target.id==='file')e.target.files[0].text().then(t=>start(JSON.parse(t)))});
+$('main').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b){S[b.dataset.k]=b.dataset.v;draw()}});
+const refresh=()=>fetch('now.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j){LIVE=j;ODDS=undefined;draw()}}).catch(()=>{});
+fetch('picks.json').then(r=>r.ok?r.json():null).then(j=>{PICKS=j;draw()}).catch(()=>{});
+refresh();setInterval(refresh,300000);
+fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(start).catch(()=>{
+  $('main').innerHTML='<h2>Add your league data</h2><p>Put data.json next to this page, or choose it here to preview.</p><input type="file" id="file" accept=".json">'});
+</script></body></html>
