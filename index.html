@@ -12,7 +12,8 @@ nav a[aria-current],button[aria-pressed=true]{background:var(--tan);color:#20100
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}main{padding-top:20px;padding-bottom:40px}
 .grid,.banner{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:22px}
 .card{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--brown);border-radius:6px;padding:12px;color:#fff;text-decoration:none}
-.big{font:800 2rem 'Barlow Condensed',sans-serif;color:var(--green)}.row{display:flex;justify-content:space-between;gap:10px}
+.big{font:800 2rem 'Barlow Condensed',sans-serif;color:var(--green)}.banners .card{text-align:center;border-left-width:1px;border-top:6px solid var(--tan);border-radius:4px 4px 40px 40px;background:linear-gradient(#5a3a20,#10261a)}
+.card h3{margin-bottom:4px}.row{display:flex;justify-content:space-between;gap:10px}
 .scroll{overflow-x:auto;margin-bottom:22px}table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}tr:nth-child(even){background:#0c1d13}
 img{width:34px;height:26px;object-fit:contain;vertical-align:middle;margin-right:6px}input{font:inherit}
 </style></head><body>
@@ -21,7 +22,7 @@ img{width:34px;height:26px;object-fit:contain;vertical-align:middle;margin-right
 <script>
 const TEAMS={1:'atl',2:'buf',3:'chi',4:'cin',5:'cle',6:'dal',7:'den',8:'det',9:'gb',10:'ten',11:'ind',12:'kc',13:'lv',14:'lar',15:'mia',16:'min',17:'ne',18:'no',19:'nyg',20:'nyj',21:'phi',22:'ari',23:'pit',24:'lac',25:'sf',26:'sea',27:'tb',28:'wsh',29:'car',30:'jax',33:'bal',34:'hou'};
 const POS={1:'QB',2:'RB',3:'WR',4:'TE',5:'K',16:'D/ST'};
-const TABS={home:'Dashboard',standings:'All-time',seasons:'Seasons',rivals:'Head-to-head',playoffs:'Playoffs',records:'Records',players:'Players',drafts:'Drafts'};
+const TABS={home:'Dashboard',standings:'All-time',seasons:'Seasons',rivals:'Rivalries',trophy:'Trophy room',managers:'Managers',playoffs:'Playoffs',records:'Records',players:'Players',drafts:'Drafts'};
 let D,G=[],M={},year,who,active,LIVE,ODDS,PICKS;const S={};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -91,7 +92,34 @@ const sides=()=>G.flatMap(g=>[{o:g.a,p:g.ap,v:g.b,vp:g.bp,g},{o:g.b,p:g.bp,v:g.a
 const when=g=>`${g.year}, week ${g.wk}`;
 const best=(list,k,f)=>[...list].sort((a,b)=>f(b)-f(a)).slice(0,k);
 
+const streak=(o,win)=>{let c=0,max=0;sides().filter(x=>x.o===o).forEach(x=>{c=(win?x.p>x.vp:x.p<x.vp)?c+1:0;max=Math.max(max,c)});return max};
+function allplay(year){
+  const weeks={},res={};
+  G.filter(g=>!g.po&&(!year||g.year===year)).forEach(g=>(weeks[g.year+'-'+g.wk]??=[]).push([g.a,g.ap,g.bp],[g.b,g.bp,g.ap]));
+  Object.values(weeks).forEach(w=>w.forEach(([o,p,vp])=>{const r=res[o]??={o,w:0,n:0,exp:0,act:0,pf:0,g:0};
+    const beat=w.filter(x=>x[1]<p).length,others=w.length-1;r.w+=beat;r.n+=others;r.exp+=beat/(others||1);r.act+=p>vp?1:p===vp?.5:0;r.pf+=p;r.g++}));
+  return Object.values(res).filter(r=>active.has(r.o));
+}
+const allRows=list=>list.sort((a,b)=>b.w/b.n-a.w/a.n).map(r=>[name(r.o),r.w+'-'+(r.n-r.w),n(100*r.w/(r.n||1))+'%',n(r.pf/r.g),(r.act>r.exp?'+':'')+n(r.act-r.exp)]);
+const ALL=['Manager','All-play record','All-play %','Avg score','Luck (wins)'];
 const V={
+trophy(){
+  const done=D.seasons.map(s=>{const t=Object.values(s.teams).filter(t=>t.final>0);return {y:s.year,c:t.find(t=>t.final===1),l:[...t].sort((a,b)=>b.final-a.final)[0]}}).filter(x=>x.c).reverse();
+  const p=pills('tr',[['champ','Champion banners'],['shame','Last place'],['weekly','Weekly high scores']]);
+  if(S.tr==='weekly'){const tally={},weeks={};sides().length&&G.forEach(g=>[[g.a,g.ap],[g.b,g.bp]].forEach(([o,pts])=>{const k=g.year+'-'+g.wk;if(!weeks[k]||pts>weeks[k][1])weeks[k]=[o,pts]}));
+    Object.values(weeks).forEach(([o])=>{if(active.has(o))tally[o]=(tally[o]||0)+1});
+    return p+ranks(['Manager','Weeks with the top score'],Object.entries(tally).sort((a,b)=>b[1]-a[1]).map(([o,c])=>[name(o),c]))}
+  const champ=S.tr==='champ';
+  return p+`<div class="grid banners">${done.map(x=>{const t=champ?x.c:x.l;return `<div class="card"><h3>${x.y}</h3><div class="big">${champ?'🏆':'🚽'}</div><b>${active.has(t.owner)?esc(t.manager):'Former manager'}</b><br><small>${active.has(t.owner)?esc(t.name):''}</small></div>`}).join('')||'<p>No finished seasons yet.</p>'}</div>`},
+managers(){
+  const p=pills('mgr',[...active].map(k=>[k,M[k].name])),o=S.mgr,m=M[o],g=sides().filter(x=>x.o===o);
+  const vs=[...active].filter(k=>k!==o).map(k=>{const l=g.filter(x=>x.v===k);return {k,d:l.filter(x=>x.p>x.vp).length-l.filter(x=>x.p<x.vp).length,n:l.length}}).filter(x=>x.n).sort((a,b)=>b.d-a.d);
+  const hi=best(g,1,x=>x.p)[0],c=(a,b,d)=>`<div class="card"><h3>${a}</h3><div class="big">${b}</div>${d}</div>`;
+  return p+`<div class="grid">${c('Career record',`${m.w}-${m.l}-${m.t}`,n(pct(m)*100)+'% regular season')}${c('Titles',m.titles.length,m.titles.join(', ')||'Still chasing one')}
+  ${hi?c('Best week',n(hi.p),when(hi.g)):''}${c('Longest win streak',streak(o,true),'games in a row')}
+  ${vs.length?c('Favorite opponent',name(vs[0].k),'Net wins: '+vs[0].d)+c('Toughest opponent',name(vs.at(-1).k),'Net wins: '+vs.at(-1).d):''}</div><h2>Season by season</h2>`+
+  table(['Season','Team','Finish'],D.seasons.flatMap(s=>Object.values(s.teams).filter(t=>t.owner===o).map(t=>[s.year,esc(t.name),t.final?t.final+'.':'In progress'])).reverse())},
+
 home(){
   const r=ranked(),champ=[...D.seasons].reverse().map(s=>[s.year,Object.values(s.teams).find(t=>t.final===1&&active.has(t.owner))]).find(c=>c[1]);
   const king=best(r,1,m=>m.titles.length)[0],pts=best(r,1,m=>m.pf)[0],hi=best(sides(),1,s=>s.p)[0],bp=best(D.starts.filter(x=>active.has(x[2])),1,s=>s[7])[0];
@@ -103,11 +131,13 @@ home(){
   ${bp?card('Best player game',n(bp[7]),player(bp[3],bp[4],bp[5],bp[6])+', '+bp[0],'players'):''}</div>`;
 },
 standings(){
-  const t=pills('st',[['rec','Records'],['pts','Scoring'],['post','Playoffs and titles']]),r=ranked();
+  const t=pills('st',[['rec','Records'],['pts','Scoring'],['post','Playoffs and titles'],['luck','All-play and luck']]),r=ranked();
+  if(S.st==='luck')return t+ranks(ALL,allRows(allplay()));
   const c={rec:[['Manager','W','L','T','Win %'],m=>[m.w,m.l,m.t,n(pct(m)*100)]],pts:[['Manager','Points for','Points against','Average'],m=>[n(m.pf),n(m.pa),n(m.pf/((m.w+m.l+m.t)||1))]],post:[['Manager','Playoff wins','Titles'],m=>[m.po,m.titles.join(', ')||'0']]}[S.st];
   return t+ranks(c[0],r.map(m=>[esc(m.name),...c[1](m)]))},
 seasons(){
-  const y=pills('year',D.seasons.map(s=>[s.year,s.year]).reverse()),s=D.seasons.find(s=>s.year==S.year),v=pills('sv',[['rank','Final ranking'],['games','Matchups']]);
+  const y=pills('year',D.seasons.map(s=>[s.year,s.year]).reverse()),s=D.seasons.find(s=>s.year==S.year),v=pills('sv',[['rank','Final ranking'],['games','Matchups'],['power','Power rankings']]);
+  if(S.sv==='power')return y+v+ranks(ALL,allRows(allplay(s.year)));
   if(S.sv==='rank')return y+v+table(['Finish','Team','Manager'],Object.values(s.teams).filter(t=>active.has(t.owner)).sort((a,b)=>(a.final||99)-(b.final||99)).map(t=>[t.final?t.final+'.':'In progress',esc(t.name),esc(t.manager)]));
   const list=G.filter(g=>g.year==S.year&&(active.has(g.a)||active.has(g.b))),w=pills('wk',[...new Set(list.map(g=>g.wk))].map(k=>[k,'Week '+k]));
   return y+v+w+table(['Team','Score','Score','Team'],list.filter(g=>g.wk==S.wk).map(g=>[active.has(g.a)?esc(g.an):'Former team',n(g.ap),n(g.bp),active.has(g.b)?esc(g.bn):'Former team']))},
@@ -129,8 +159,10 @@ playoffs(){
     return `<li><b>${who2(i)}:</b> ${r.clinched?'has clinched a playoff spot.':r.out?'is eliminated.':w>=LIVE.weeks?(r.odds>50?'finished in a playoff spot.':'missed the playoffs.'):`win next game for ${pc('win')} odds; a loss leaves ${pc('lose')}.`}</li>`}).join('')+'</ol>'+note},
 records(){
   const all=sides(),won=all.filter(s=>s.p>s.vp),lost=all.filter(s=>s.p<s.vp);
-  const c={hi:['Highest scores',all,s=>s.p],lo:['Lowest scores',all,s=>-s.p],blow:['Blowouts',won,s=>s.p-s.vp],close:['Closest wins',won,s=>s.vp-s.p],luck:['Bad luck losses',lost,s=>s.p]};
+  const c={hi:['Highest scores',all,s=>s.p],lo:['Lowest scores',all,s=>-s.p],blow:['Blowouts',won,s=>s.p-s.vp],close:['Closest wins',won,s=>s.vp-s.p],luck:['Bad luck losses',lost,s=>s.p],win:['Win streaks'],skid:['Losing streaks'],year:['Season points']};
   const p=pills('rc',Object.entries(c).map(([k,v])=>[k,v[0]])),[,list,f]=c[S.rc];
+  if(S.rc==='win'||S.rc==='skid')return p+ranks(['Manager','Games in a row'],[...active].map(o=>[o,streak(o,S.rc==='win')]).sort((a,b)=>b[1]-a[1]).map(([o,k])=>[name(o),k]));
+  if(S.rc==='year'){const t={};all.filter(x=>!x.g.po).forEach(x=>{const k=x.g.year+'|'+x.o;t[k]=(t[k]||0)+x.p});return p+ranks(['Manager','Season','Regular-season points'],best(Object.entries(t),10,e=>e[1]).map(([k,v])=>[name(k.slice(k.indexOf('|')+1)),k.split('|')[0],n(v)]))}
   return p+ranks(['Manager','Opponent','Score','When'],best(list,10,f).map(s=>[name(s.o),name(s.v),n(s.p)+' to '+n(s.vp),when(s.g)]))},
 players(){
   const p=pills('pos',[['all','All positions'],...Object.entries(POS)])+pills('pv',[['game','Best games'],['career','Career points']]);
