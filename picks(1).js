@@ -4,9 +4,13 @@ const { ESPN_S2, SWID } = process.env;
 const BASE = 'https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl';
 async function get(y, query, filter) {
   const opt = { headers: { Cookie: `espn_s2=${ESPN_S2}; SWID=${SWID}`, ...(filter && { 'X-Fantasy-Filter': JSON.stringify(filter) }) } };
+  if (y < 2018) {
+    const h = await fetch(`${BASE}/leagueHistory/${ID}?seasonId=${y}&${query}`, opt);
+    if (h.ok) { const j = await h.json(); return Array.isArray(j) ? j[0] : j; }
+  }
   let r = await fetch(`${BASE}/seasons/${y}/segments/0/leagues/${ID}?${query}`, opt);
-  if (!r.ok) r = await fetch(`${BASE}/leagueHistory/${ID}?seasonId=${y}&${query}`, opt);
-  if (!r.ok) throw new Error('ESPN answered ' + r.status);
+  if (r.status === 401 || r.status === 404) r = await fetch(`${BASE}/leagueHistory/${ID}?seasonId=${y}&${query}`, opt);
+  if (!r.ok) throw new Error('ESPN answered ' + r.status + ' ' + (await r.text()).slice(0, 300));
   const j = await r.json(); return Array.isArray(j) ? j[0] : j;
 }
 (async () => {
@@ -16,8 +20,9 @@ async function get(y, query, filter) {
     const ids = draft.map(p => p[3]), points = {}, moves = [], seen = new Set();
     try {
       for (let i = 0; i < ids.length; i += 50) {
-        const p = await get(y, 'view=kona_player_info', { players: { filterIds: { value: ids.slice(i, i + 50) }, limit: 50 } });
+        const p = await get(y, 'view=kona_playercard', { players: { filterIds: { value: ids.slice(i, i + 50) }, filterStatsForTopScoringPeriodIds: { value: 18, additionalValue: ['00' + y, '10' + y] } } });
         (p.players || []).forEach(x => {
+          draft.filter(d => d[3] === x.player.id).forEach(d => d.splice(4, 3, x.player.fullName, x.player.defaultPositionId, x.player.proTeamId));
           const s = (x.player.stats || []).find(s => s.seasonId === y && s.statSourceId === 0 && s.statSplitTypeId === 0);
           if (s) points[x.id] = +s.appliedTotal.toFixed(1);
         });
@@ -41,4 +46,6 @@ async function get(y, query, filter) {
   }
   if (!Object.keys(out).length) throw new Error('No pick results found');
   fs.writeFileSync('picks.json', JSON.stringify(out));
+  fs.writeFileSync('data.json', JSON.stringify(data));
 })().catch(e => { console.error(e.message); process.exit(1); });
+
